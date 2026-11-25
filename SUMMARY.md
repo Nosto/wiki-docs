@@ -183,7 +183,6 @@
 * [Shopware 6](https://docs.nosto.com/shopware-6)
 * [Shopware 5](https://docs.nosto.com/shopware)
 * [Prestashop](https://docs.nosto.com/prestashop)
-* [Salesforce](https://docs.nosto.com/salesforce/)
 * [PHP-SDK](https://docs.nosto.com/php-sdk)
 
 ## Nosto Default Service Limits
