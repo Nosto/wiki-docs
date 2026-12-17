@@ -166,7 +166,15 @@ nosto st push --push-sources
 
 ### Production Deployments
 
-At the moment, Nosto CLI does not support production deployments. You may still use the Admin UI to create deployments as usual.
+Nosto CLI provides deployment management functionality similar to the one available in Admin UI. All related commands are provided under the `nosto dp` subcategory, with `dp` being an alias for `deployments`.
+
+For example, to promote the current remote state to a new deployment (equivalent to "Deploy latest and launch live" in the UI), you could use the following command:
+
+```sh
+nosto dp deploy --description "Fixed brand colors"
+```
+
+Full list of options is available in the [Nosto CLI README](https://github.com/Nosto/nosto-cli#supported-commands).
 
 ### Nosto CLI and Git
 
