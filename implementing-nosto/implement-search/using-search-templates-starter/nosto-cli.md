@@ -166,7 +166,7 @@ nosto st push --push-sources
 
 ### Production Deployments
 
-Starting with Nosto CLI v1.2.0, the tool provides deployment management functionality similar to the one available in Admin UI. All related commands are provided under the `nosto dp` subcategory, with `dp` being an alias for `deployments`.
+Nosto CLI provides deployment management functionality similar to the one available in Admin UI. All related commands are provided under the `nosto dp` subcategory, with `dp` being an alias for `deployments`.
 
 For example, to promote the current remote state to a new deployment (equivalent to "Deploy latest and launch live" in the UI), you could use the following command:
 
