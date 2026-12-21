@@ -21,7 +21,9 @@ During a user session two things will happen that are likely not tied to viewing
 * If you use `by: BY_CID`, pass a Nosto session ID (see above). 
 * If you use `by: BY_REF`, pass an external [customer-reference](./../../../../implementing-nosto/implement-on-your-website/manual-implementation/adding-the-customer-information.md)
 
-You will likely want to set `skipEvents` to `true` to prevent incrementing the page views. A common use case is to update the session after the "add to cart"-button on a product card has been clicked.
+Every `updateSession` request requires `params.event` with a `type` and `target` for the current page, even when `skipEvents` is `true`.
+
+Set `skipEvents: true` when updating the cart or customer on a page you have already tracked. Nosto applies the session update and records any items added to the cart without counting another page view. If the request selects `placements`, the event still supplies the page context.
 
 You also have the option to include the `cart` and `customer` information in the mutations per page type. You can explore details in the [GraphQL playground](./../../graphql-the-playground.md), the general structure of the `updateSession` mutation is:
 
@@ -46,6 +48,8 @@ mutation {
   }
 }
 ```
+
+To fetch campaigns as part of this mutation, see [Requesting campaigns by placement](#requesting-campaigns-by-placement).
 
 ### Set the cart
 
@@ -77,7 +81,8 @@ mutation {
       },
       skipEvents: true,
       event: {
-        // Same data as below from the different page types, will get ignored if skipEvents: true
+        type: VIEWED_PRODUCT
+        target: "11923861519"
       }
     }
   ) {
@@ -89,6 +94,8 @@ mutation {
 ### Set the customer
 
 When a customer logs in, you can update the existing customer with the their data and potentially an external [customer-reference](./../../../../implementing-nosto/implement-on-your-website/manual-implementation/adding-the-customer-information.md). This would merge the online and mobile sessions. If not needed, you can omit this.
+
+This example assumes the cart is empty. If it contains items, send the full cart alongside `customer`.
 
 ```graphql
 mutation {
@@ -104,7 +111,8 @@ mutation {
       }
       skipEvents: true,
       event: {
-        // Same data as below from the different page types, will get ignored if skipEvents: true
+        type: VIEWED_PAGE
+        target: "https://example.com/account"
       }
     }
   ) {
@@ -114,7 +122,275 @@ mutation {
 ```
 
 
-## Working with recommendations
+## Requesting campaigns by placement
+
+A [placement](../../../../implementing-nosto/implement-on-your-website/manual-implementation/defining-nosto-placements.md) is a location on a page where Nosto can show a campaign. Use `updateSession.placements` to request Product Recommendations, Onsite Content Personalization, and Visual UGC for the current page. Nosto selects the campaigns using the segment rules, schedules, and A/B tests configured in the Nosto admin.
+
+### Requesting placements
+
+Select `placements(ids, params)` under the `updateSession` mutation. Please note that `placements` should not be selected together with `pages` or `recos` fields.
+
+Pass the div IDs of the placements on the current page in `ids`. The optional `params` argument controls rendering options such as `imageVersion` for recommendation images or `variantId` for [customer group pricing and multi currency](#customer-group-pricing-and-multi-currency).
+
+The event in `updateSession.params.event` supplies the page context.
+
+| Page | Event | Event target |
+| --- | --- | --- |
+| Product page | `VIEWED_PRODUCT` | Product ID |
+| Category page | `VIEWED_CATEGORY` | Fully qualified category path, such as `/Women/Dresses` |
+| Search page | `SEARCHED_FOR` | Search term |
+| Order confirmation page | `PLACED_ORDER` | Order number |
+| Front page, cart page, or other page | `VIEWED_PAGE` | Fully qualified page URL |
+
+When refreshing placements on the same page, send the same page event with `skipEvents: true` in `updateSession.params`. In this case Nosto uses the event for page context without recording it again.
+
+When fetching `placements`, keep the customer ID stable, either by reusing the Nosto session ID with `BY_CID`, or by using your own customer reference with `BY_REF`. Don't cache placement responses across customers.
+
+#### On the product page
+
+This example requests Recommendations and Visual UGC widget for two placements on a product page. Replace the session ID, product ID, and div IDs with your own values.
+
+```graphql
+mutation {
+  updateSession(
+    by: BY_CID
+    id: "5b1a481060b221115c4a251e"
+    params: {
+      event: {
+        type: VIEWED_PRODUCT
+        target: "11923861519"
+      }
+    }
+  ) {
+    placements(ids: ["pdp-top", "pdp-mid"]) {
+      divId
+      ... on RecommendationPlacementResult {
+        resultId
+        primary {
+          productId
+          name
+          url
+        }
+      }
+      ... on UgcPlacementResult {
+        html
+      }
+    }
+  }
+}
+```
+
+#### On the front page
+
+Use `VIEWED_PAGE` with your front page URL. This example requests Recommendations and Onsite Content HTML.
+
+```graphql
+mutation {
+  updateSession(
+    by: BY_CID
+    id: "5b1a481060b221115c4a251e"
+    params: {
+      event: {
+        type: VIEWED_PAGE
+        target: "https://example.com/"
+      }
+    }
+  ) {
+    placements(ids: ["home-1", "home-2"]) {
+      divId
+      ... on RecommendationPlacementResult {
+        resultId
+        primary {
+          productId
+          name
+          url
+        }
+      }
+      ... on ContentPlacementResult {
+        resultId
+        html
+      }
+    }
+  }
+}
+```
+
+### Handling placement results
+
+Match each result to the requested placement by `divId`. Results follow the order of the requested IDs. Nosto omits unknown placements, placements excluded by product filtering, and placements with no campaign to serve.
+
+The same placement can return different result types depending on the customer's segment, the active schedule, or the campaign test variation. Types are distinguished by `__typename` field: include it in your selection and use it to decide how to render the result. It would be a good practice to handle every known type and ignore the unexpected ones.
+
+| Result type (`__typename`) | What to render |
+| --- | --- |
+| `RecommendationPlacementResult` | Render product cards from the `primary` list. |
+| `ContentPlacementResult` | Render the campaign's `html`, or parse `props` for native rendering. |
+| `UgcPlacementResult` | Render the Visual UGC widget's `html`. |
+| `HiddenPlacementResult` | Render nothing. The placement is intentionally hidden for this customer. |
+
+This example selects campaign fields with inline fragments and requests `__typename` and `divId` for every result.
+
+```graphql
+mutation {
+  updateSession(
+    by: BY_CID
+    id: "5b1a481060b221115c4a251e"
+    params: {
+      event: {
+        type: VIEWED_PAGE
+        target: "https://example.com/"
+      }
+    }
+  ) {
+    placements(
+      ids: ["home-1", "home-2", "home-3", "home-4"]
+      params: { imageVersion: VERSION_8_400_400 }
+    ) {
+      __typename
+      divId
+      ... on RecommendationPlacementResult {
+        resultId
+        primary {
+          productId
+          name
+          url
+        }
+      }
+      ... on ContentPlacementResult {
+        resultId
+        html
+        props
+      }
+      ... on UgcPlacementResult {
+        widgetId: resultId
+        html
+      }
+    }
+  }
+}
+```
+
+If Nosto hides a placement, the query returns type  `HiddenPlacementResult` and the shared `divId` field. For example, the `placements` array could include this entry for a hidden `home-4` placement.
+
+```json
+{
+  "__typename": "HiddenPlacementResult",
+  "divId": "home-4"
+}
+```
+
+#### Rendering HTML results
+
+Use an inline fragment on `HtmlPlacement` when you want to render HTML from both Onsite Content and Visual UGC with the same code. Render each result that includes `html` in the element identified by its `divId`.
+
+```graphql
+mutation {
+  updateSession(
+    by: BY_CID
+    id: "5b1a481060b221115c4a251e"
+    params: {
+      event: {
+        type: VIEWED_PAGE
+        target: "https://example.com/"
+      }
+    }
+  ) {
+    placements(ids: ["home-1", "home-2"]) {
+      divId
+      ... on HtmlPlacement {
+        html
+      }
+    }
+  }
+}
+```
+
+When you insert the returned HTML with `innerHTML`, re-create its `<script>` elements to run them. Ensure that Nosto is loaded if a content template calls Nosto JS API.
+
+Render Visual UGC inside an element whose `id` is the returned `divId`. Visual UGC always requires JavaScript. In a native app, use a web view with JavaScript enabled.
+
+For native rendering of onsite content personalization, `props` contains the campaign template's raw form field values as a JSON string when present. Parse the string and use those values in your own component.
+
+#### Reusing fragments
+
+Define named **fragments** for each result type to reuse field selections across placement requests:
+
+```graphql
+mutation FrontPagePlacements {
+  updateSession(
+    by: BY_CID
+    id: "5b1a481060b221115c4a251e"
+    params: {
+      event: {
+        type: VIEWED_PAGE
+        target: "https://example.com/"
+      }
+    }
+  ) {
+    placements(ids: ["home-1", "home-2", "home-3"]) {
+      __typename
+      divId
+      ...RecommendationFields
+      ...ContentFields
+      ...UgcFields
+    }
+  }
+}
+
+fragment RecommendationFields on RecommendationPlacementResult {
+  resultId
+  primary {
+    productId
+    name
+    url
+  }
+}
+
+fragment ContentFields on ContentPlacementResult {
+  resultId
+  html
+}
+
+fragment UgcFields on UgcPlacementResult {
+  html
+}
+```
+
+All four result types implement `PlacementResult`. `ContentPlacementResult` and `UgcPlacementResult` also implement `HtmlPlacement`. If you use Apollo Client, map each interface to its concrete result types in your cache's `possibleTypes` so Apollo can match those fragments when reading and writing the cache. [Apollo Client fragment documentation](https://www.apollographql.com/docs/react/data/fragments#using-fragments-with-unions-and-interfaces)
+
+
+### Click attribution
+
+When a customer clicks a product in a campaign, send a `VIEWED_PRODUCT` event for the clicked product in the next `updateSession` mutation. Profide the following campaign reference in `ref` and `refType` arguments:
+
+| Campaign | Event `ref` | Event `refType` |
+| --- | --- | --- |
+| Product recommendations | The returned `resultId` | `ONSITE_RECOMMENDATIONS` |
+| Onsite content personalization | The returned `resultId` | `ONSITE_CAMPAIGNS` |
+| Visual UGC | The value of the `<nostoRefParam>` query parameter in the widget's product link | Omit |
+
+For example, to attribute a product view to a recommendation with `resultId` equal to `"pdp-recommendations-variant-b"`:
+
+```graphql
+mutation {
+  updateSession(
+    by: BY_CID
+    id: "5b1a481060b221115c4a251e"
+    params: {
+      event: {
+        type: VIEWED_PRODUCT
+        target: "9497180547"
+        ref: "pdp-recommendations-variant-b"
+        refType: ONSITE_RECOMMENDATIONS
+      }
+    }
+  ) {
+    id
+  }
+}
+```
+
+## Requesting recommendations by page type
 
 ### On the Product Page
 
@@ -386,9 +662,41 @@ mutation {
 
 ## Customer Group Pricing and Multi Currency
 
-If your site uses Nosto variants for [customer group pricing](../../../../implementing-nosto/implement-on-your-website/advanced-implementation/adding-support-for-customer-group-pricing.md) or [multi currency](../../../../implementing-nosto/implement-on-your-website/advanced-implementation/adding-support-for-multi-currency.md), you must pass the `variantId` (e.g. `USD`, `EUR` or `GENERAL`, `GUEST`, `WHOLESALE`) to the `params` inside of `pages` and the respective `forXXPage()` field to retrieve the correct price and availability for the products.
+If your site uses Nosto variants for [customer group pricing](../../../../implementing-nosto/implement-on-your-website/advanced-implementation/adding-support-for-customer-group-pricing.md) or [multi currency](../../../../implementing-nosto/implement-on-your-website/advanced-implementation/adding-support-for-multi-currency.md), pass the storefront's `variantId` (e.g. `USD`, `EUR` or `GENERAL`, `GUEST`, `WHOLESALE`) to retrieve the corresponding product prices, currency, and availability.
 
-Example for a product page to retrieve `WHOLESALE` prices and availability:
+### Using placements
+
+Set `variantId` in `placements.params` and pass your placement div ID in `ids`.
+
+```graphql
+mutation {
+  updateSession(by: BY_CID, id: "5b1a481060b221115c4a251e",
+    params: {
+      event: {
+        type: VIEWED_PRODUCT
+        target: "11923861519"
+      }
+    }
+  ) {
+    placements(ids: ["pdp-top"], params: { variantId: "WHOLESALE" }) {
+      divId
+      ... on RecommendationPlacementResult {
+        resultId
+        primary {
+          productId
+          price
+          currencyCode
+          availability
+        }
+      }
+    }
+  }
+}
+```
+
+### Using pages
+
+Set `variantId` in `params` on the page-specific field, such as `pages.forProductPage`. Pass your recommendation slot ID in `slotIds`.
 
 ```graphql
 mutation {
@@ -417,7 +725,6 @@ mutation {
   }
 }
 ```
-
 
 ## GraphQL from mobile applications
 
