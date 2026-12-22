@@ -25,7 +25,9 @@ Every `updateSession` request requires `params.event` with a `type` and `target`
 
 Set `skipEvents: true` when updating the cart or customer on a page you have already tracked. Nosto applies the session update and records any items added to the cart without counting another page view. If the request selects `placements`, the event still supplies the page context.
 
-You also have the option to include the `cart` and `customer` information in the mutations per page type. You can explore details in the [GraphQL playground](./../../graphql-the-playground.md), the general structure of the `updateSession` mutation is:
+Send the shopper's full current cart in `params.cart` whenever it contains items, even with `skipEvents: true`. Each `updateSession` call replaces the cart in the Nosto session. Omitting `cart` sets it to empty.
+
+Use `params.customer` to update customer information. You can explore the full mutation in the [GraphQL playground](./../../graphql-the-playground.md).
 
 ```graphql
 mutation {
@@ -145,6 +147,8 @@ The event in `updateSession.params.event` supplies the page context.
 When refreshing placements on the same page, send the same page event with `skipEvents: true` in `updateSession.params`. In this case Nosto uses the event for page context without recording it again.
 
 When fetching `placements`, keep the customer ID stable, either by reusing the Nosto session ID with `BY_CID`, or by using your own customer reference with `BY_REF`. Don't cache placement responses across customers.
+
+The placement and click attribution examples below assume the shopper's cart is empty. If it contains items, send the [full current cart](#set-the-cart) in `updateSession.params.cart`.
 
 #### On the product page
 
