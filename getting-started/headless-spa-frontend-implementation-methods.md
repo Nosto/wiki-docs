@@ -31,16 +31,10 @@ Nosto offers you several helper functions to simplify injecting your campaigns a
 
 ### Nosto Content via GraphQL
 
-The event tracking can also be done via GraphQL.
+Use the [`updateSession` mutation](../apis/graphql-an-introduction/graphql-using-mutations/graphql-onsite-sessions/README.md) to send the page event and session data such as the cart and customer. On accounts with GraphQL placement serving enabled, [request campaigns by placement](../apis/graphql-an-introduction/graphql-using-mutations/graphql-onsite-sessions/README.md#requesting-campaigns-by-placement) in the same mutation. Nosto can return product recommendations, onsite content personalization (OCP), and Visual UGC, including campaigns selected by Nosto A/B tests. Your integration handles rendering and click attribution.
 
-The concept is the same: [specify data about the session (cart and customer)](../apis/graphql-an-introduction/graphql-using-mutations/) and [request product recommendations for a given page type](../apis/graphql-an-introduction/graphql-using-mutations/graphql-onsite-sessions/).
-
-**Please beware of the following drawbacks:**
-
-1. You request the campaigns for a specific product ID or category (without placements) and will receive the Recommendation campaign IDs directly and therefore can't use Nosto built-in A/B testing. You need an alternative, full page A/B testing like Omniconvert in this case.
-2. [Dynamic filtering](../apis/frontend/js-apis/recommendations/setting-up-dynamic-filtering.md) is not possible via GraphQL. We highly recommend to go with the Session API and use [`viewCustomField`](https://nosto.github.io/nosto-js/interfaces/client.Session.html#viewcustomfield).
-3. Nosto OCP (like personalized banners or other HTML content) can not be retrieved via GraphQL.
-4. Adding explicit affinity signals manually like with the [JS API](https://nosto.github.io/nosto-js/interfaces/client.API.html#addaffinitysignals) is not supported. [Personalization via variant/SKU affinity](../apis/graphql-an-introduction/graphql-using-mutations/graphql-onsite-sessions/#tracking-product-variant-views) as well as [multi currency or customer group pricing](../apis/graphql-an-introduction/graphql-using-mutations/graphql-onsite-sessions/#customer-group-pricing-and-multi-currency) are supported.
+* Use `viewCustomField` in the [Session API](https://nosto.github.io/nosto-js/interfaces/client.Session.html#viewcustomfield) for [dynamic filtering](../apis/js-apis/recommendations/setting-up-dynamic-filtering.md).
+* GraphQL supports [personalization via variant/SKU affinity](../apis/graphql-an-introduction/graphql-using-mutations/graphql-onsite-sessions/README.md#tracking-product-variant-views) and [multi currency or customer group pricing](../apis/graphql-an-introduction/graphql-using-mutations/graphql-onsite-sessions/README.md#customer-group-pricing-and-multi-currency). Use the [JS API](https://nosto.github.io/nosto-js/interfaces/client.API.html#addaffinitysignals) to add explicit affinity signals.
 
 ### Choosing the right Implementation Method
 

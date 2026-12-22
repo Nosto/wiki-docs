@@ -10,17 +10,13 @@ Nosto's GraphQL APIs can be used for simplified implementations for headless fro
 The following features are not available through GraphQL API:
 
 * Facebook Ads: As the pixel events aren't dispatched.
-* Content Personalization: As the GraphQL API only handles the personalization and not onsite experiences.
 * Popups: As the GraphQL API only handle the personalization and not onsite experiences.
-* AB-testing & dynamic placements: Because the current GraphQL API works with recommendation identifiers directly and not through placements. See [A/B Testing](graphql-for-headless.md#a-b-testing) below for how to run your own experiments in a headless implementation.
 
 ## A/B Testing
 
-Nosto's built-in recommendation campaign A/B testing (Champion/Challenger testing) is a feature of the placement-based, on-site rendering model: a placement is configured in the Nosto admin to serve one of several algorithms or campaigns to different visitors, and Nosto automatically assigns visitors to a variation and tracks which one performs best.
+Nosto's built-in campaign A/B testing (Champion/Challenger testing) works with `updateSession.placements`. Configure the test for the placement in the Nosto admin. Nosto assigns shoppers to a variation and returns the campaign to render. Reuse the shopper's session ID and [attribute clicks to the campaign that was served](graphql-using-mutations/graphql-onsite-sessions/README.md#click-attribution).
 
-🚨**This built-in A/B testing is not available when recommendations are rendered through the GraphQL API.** The GraphQL recommendation API (session `recos`, `pages.forFrontPage()`, and the other page-specific fields) fetches results by requesting recommendation identifiers/slots directly, bypassing the placement layer that Champion/Challenger testing relies on. As a result, there is no `abTests`-style input parameter or response field for recommendations — unlike the [search API](../../implementing-nosto/implement-search/implement-search-using-api/analytics-personalization-ab-testing.md), which does support A/B testing natively.
-
-If you run your own experiment on top of the GraphQL API, attribution still works the same way it does outside of an experiment: store the `resultId` returned with the recommendation response and pass it back as the event's `ref` (and `refType`, where applicable), as described in [Attribution of Recommendation Results](graphql-using-mutations/graphql-onsite-sessions/#attribution-of-recommendation-results). Since variant assignment and reporting in that case live entirely outside of Nosto, results won't appear in the Nosto admin's A/B testing reports — those only reflect placement-based Champion/Challenger tests run through template/JS integrations.
+The `pages.forX` and `recos` fields fetch recommendations directly. If you run your own experiments with these fields, use the [recommendation attribution flow](graphql-using-mutations/graphql-onsite-sessions/#attribution-of-recommendation-results) for clicks and track the experiment results in your testing tool.
 
 ## Session Management
 
@@ -71,9 +67,11 @@ mutation {
 
 ## Implementing on pages
 
-In order to use Nosto the different pages, you'll need to make the appropriate mutations for the different page types.
+Pass the event for the current page to `updateSession`. These events send signals to Nosto's intelligence engine.
 
-Every page-specific mutation requires you to pass the event for the specific page. These events are used to pass signals to Nosto's intelligence engine. Each of the page-specific mutations also allows you to fetch the recommendations for the given page type.
+To fetch campaigns in the same mutation, reuse the shopper's session ID and select `placements` with the div IDs your storefront can render. Render the returned campaigns and track clicks in your storefront. See [Requesting campaigns by placement](graphql-using-mutations/graphql-onsite-sessions/README.md#requesting-campaigns-by-placement) for mutation examples, result types, HTML rendering, and click attribution.
+
+The examples below use `pages` to fetch recommendations by page type.
 
 ### Sending the cart
 
