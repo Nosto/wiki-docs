@@ -69,7 +69,9 @@ mutation {
 
 Pass the event for the current page to `updateSession`. These events send signals to Nosto's intelligence engine.
 
-To fetch campaigns, [request them by placement](graphql-using-mutations/graphql-onsite-sessions/README.md#requesting-campaigns-by-placement). The examples below use `pages` to fetch recommendations by page type.
+To fetch campaigns in the same mutation, reuse the shopper's session ID and select `placements` with the div IDs your storefront can render. Render the returned campaigns and track clicks in your storefront. See [Requesting campaigns by placement](graphql-using-mutations/graphql-onsite-sessions/README.md#requesting-campaigns-by-placement) for mutation examples, result types, HTML rendering, and click attribution.
+
+The examples below use `pages` to fetch recommendations by page type.
 
 ### Sending the cart
 
