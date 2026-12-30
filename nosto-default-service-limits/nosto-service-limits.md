@@ -15,6 +15,8 @@ This page outlines key technical thresholds and performance constraints for diff
 | Distinct variations    | Up to 600                                                                                                                                                                                                                          |
 | Pins                   | 1.000 per rule                                                                                                                                                                                                                     |
 | Products per page      | Up to 250 per request by default (please use [pagination](https://github.com/Nosto/wiki-docs/blob/Techdocs/implementing-nosto/implement-search/implement-search-using-api/implementing-search-page/README.md#pagination-and-size)) |
+| `onlyKeys` keys        | Up to 1.000 per field (`customFields`, `extra`, `skus.customFields`) in one GraphQL search request, counting all its selections. Same for all plans.                                                                                  |
+| `onlyKeys` key length  | Up to 512 characters per key. Same for all plans.                                                                                                                                                                                  |
 
 ### Recommendations <a href="#filters-facets-and-rules-limits" id="filters-facets-and-rules-limits"></a>
 
